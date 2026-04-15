@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAZE RUNNER — Retro FPS</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+
+:root {
+  --sky1: #4a90d9; --sky2: #7ec8e3; --sky3: #b8e4f9;
+  --sun: #ffe066;
+  --stone1: #8c7b6b; --stone2: #6b5c4e; --stone3: #a89880;
+  --hedge1: #4a7c3f; --hedge2: #2d5a27; --hedge3: #6aaf5e;
+  --floor1: #c8a96e; --floor2: #a07850;
+  --ui-bg: rgba(10,8,5,0.92);
+  --ui-border: #5a4a30;
+  --gold: #f0c040;
+  --red: #d94040;
+  --green: #50c060;
+  --blue: #4090d0;
+  --white: #f0ead8;
+  --dim: #80705a;
+  --font: 'Press Start 2P', monospace;
+  --font2: 'VT323', monospace;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; background:#000; }
+body { display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:var(--font); }
+
+/* ===== TITLE SCREEN ===== */
+#titleScreen {
+  position:fixed; inset:0; background:linear-gradient(180deg,#1a3a5c 0%,#2a5a8c 40%,#c8a96e 100%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:0; z-index:200; overflow:hidden;
+}
+.title-sun {
+  position:absolute; top:8%; left:50%; transform:translateX(-50%);
+  width:80px; height:80px; border-radius:50%;
+  background:radial-gradient(circle, #fff8c0 0%,#ffe066 40%,#ffaa00 100%);
+  box-shadow:0 0 60px #ffe06688, 0 0 120px #ffaa0044;
+  animation: sun-pulse 3s ease-in-out infinite;
+}
+@keyframes sun-pulse { 0%,100%{box-shadow:0 0 60px #ffe06688,0 0 120px #ffaa0044} 50%{box-shadow:0 0 90px #ffe066aa,0 0 180px #ffaa0066} }
+.title-hedge { position:absolute; bottom:0; width:100%; height:35%; background:linear-gradient(180deg,#2d5a27,#1a3a15); }
+.title-hedge::before { content:''; position:absolute; top:-20px; left:0; right:0; height:40px; background:repeating-linear-gradient(90deg,#2d5a27 0px,#4a7c3f 20px,#2d5a27 40px); border-radius:50% 50% 0 0 / 30px 30px 0 0; }
+#titleScreen h1 {
+  font-size:clamp(18px,4vw,42px); color:var(--gold);
+  text-shadow:3px 3px 0 #4a3000, 0 0 30px #ffe06688;
+  letter-spacing:3px; margin-top:60px; text-align:center;
+  animation: title-flicker 4s infinite;
+}
+@keyframes title-flicker { 0%,90%,100%{opacity:1}92%{opacity:.7}94%{opacity:1}96%{opacity:.5}98%{opacity:1} }
+#titleScreen .subtitle { color:var(--white); font-size:9px; letter-spacing:2px; margin-top:12px; opacity:.8; }
+.title-menu { display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:40px; }
+.menu-btn {
+  font-family:var(--font); font-size:10px; color:var(--gold);
+  background:rgba(0,0,0,.5); border:2px solid var(--gold);
+  padding:12px 32px; cursor:pointer; letter-spacing:2px;
+  transition:all .15s; min-width:220px; text-align:center;
+  box-shadow:0 0 12px rgba(240,192,64,.2);
+}
+.menu-btn:hover { background:var(--gold); color:#000; box-shadow:0 0 24px rgba(240,192,64,.5); }
+.credits { position:absolute; bottom:16px; font-size:7px; color:#80705a; letter-spacing:1px; }
+
+/* ===== CHAPTER/LEVEL SELECT ===== */
+#chapterScreen {
+  position:fixed; inset:0; background:rgba(0,0,0,.95);
+  display:none; flex-direction:column; align-items:center; justify-content:center;
+  gap:24px; z-index:199;
+}
+#chapterScreen h2 { color:var(--gold); font-size:16px; letter-spacing:3px; }
+.chapter-grid { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
+.chapter-card {
+  width:120px; padding:16px 8px; text-align:center;
+  border:2px solid #3a3020; background:#1a1510; cursor:pointer;
+  transition:all .15s;
+}
+.chapter-card:hover,.chapter-card.unlocked:hover { border-color:var(--gold); background:#2a2010; }
+.chapter-card h3 { color:var(--gold); font-size:8px; margin-bottom:8px; }
+.chapter-card p { color:var(--dim); font-size:7px; line-height:1.8; }
+.chapter-card.locked { opacity:.4; cursor:not-allowed; }
+.chapter-card.locked:hover { border-color:#3a3020; background:#1a1510; }
+
+/* ===== TUTORIAL OVERLAY ===== */
+#tutOverlay {
+  position:absolute; bottom:140px; left:50%; transform:translateX(-50%);
+  background:rgba(10,8,5,.92); border:2px solid var(--gold);
+  padding:16px 24px; max-width:500px; text-align:center;
+  pointer-events:none; z-index:50; transition:opacity .4s;
+}
+#tutOverlay h3 { color:var(--gold); font-size:9px; margin-bottom:8px; }
+#tutOverlay p { color:var(--white); font-size:8px; line-height:2; font-family:var(--font2); font-size:16px; }
+#tutOverlay .tut-key {
+  display:inline-block; background:#2a2010; border:1px solid var(--gold);
+  color:var(--gold); font-family:var(--font); font-size:7px;
+  padding:2px 6px; margin:0 2px;
+}
+
+/* ===== LEVEL ANNOUNCE ===== */
+#levelAnnounce {
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  background:rgba(0,0,0,.7); z-index:40; pointer-events:none;
+  opacity:0; transition:opacity .5s;
+}
+#levelAnnounce h2 { color:var(--gold); font-size:clamp(14px,3vw,28px); text-shadow:2px 2px 0 #4a3000; }
+#levelAnnounce p { color:var(--white); font-size:9px; margin-top:12px; font-family:var(--font2); font-size:18px; }
+
+/* ===== GAME CONTAINER ===== */
+#gameContainer { position:relative; display:none; }
+#gameContainer.active { display:block; }
+canvas#gc { display:block; image-rendering:pixelated; cursor:none; }
+
+/* ===== HUD ===== */
+#hud {
+  position:absolute; bottom:0; left:0; right:0;
+  background:var(--ui-bg); border-top:2px solid var(--ui-border);
+  display:flex; align-items:center; gap:0; height:72px; padding:0 16px;
+}
+.hud-section { display:flex; flex-direction:column; gap:4px; padding:0 16px; border-right:1px solid #2a2010; }
+.hud-section:last-child { border-right:none; }
+.hud-label { font-size:6px; color:var(--dim); letter-spacing:2px; }
+.hud-val { font-size:16px; color:var(--white); line-height:1; }
+.hud-val.red { color:var(--red); text-shadow:0 0 8px rgba(217,64,64,.5); }
+.hud-val.gold { color:var(--gold); text-shadow:0 0 8px rgba(240,192,64,.4); }
+.hud-val.green { color:var(--green); }
+.hud-val.blue { color:var(--blue); }
+
+.bar-wrap { display:flex; align-items:center; gap:6px; }
+.bar-bg { height:6px; background:#1a1510; border:1px solid #3a2a10; }
+.bar-fg { height:100%; transition:width .3s; }
+.bar-fg.hp-bar { background:linear-gradient(90deg,#d94040,#ff6060); }
+.bar-fg.armor-bar { background:linear-gradient(90deg,#3060a0,#60a0e0); }
+.bar-fg.boss-bar { background:linear-gradient(90deg,#8b0000,#d94040,#ff8040); }
+
+#weaponHud { display:flex; flex-direction:column; align-items:center; gap:4px; margin-left:auto; }
+#weaponName { font-size:7px; color:var(--gold); letter-spacing:1px; }
+#ammoDisplay { font-size:14px; color:var(--gold); }
+
+#bossBar {
+  position:absolute; top:8px; left:50%; transform:translateX(-50%);
+  width:clamp(200px,40%,400px); display:none;
+}
+#bossBarLabel { font-size:8px; color:var(--red); text-align:center; margin-bottom:4px; letter-spacing:2px; }
+.bar-bg.boss-bg { height:12px; border-color:#5a1010; }
+
+#compass {
+  position:absolute; top:8px; right:8px;
+  background:rgba(10,8,5,.8); border:1px solid var(--ui-border);
+  width:50px; height:50px; border-radius:50%; overflow:hidden;
+}
+
+/* ===== MINIMAP ===== */
+#minimap {
+  position:absolute; top:8px; left:8px;
+  border:2px solid var(--ui-border);
+  image-rendering:pixelated;
+  opacity:.9;
+}
+
+/* ===== MESSAGE ===== */
+#msg {
+  position:absolute; top:80px; left:50%; transform:translateX(-50%);
+  font-family:var(--font); font-size:9px; color:var(--gold);
+  text-shadow:0 0 8px rgba(240,192,64,.8);
+  background:rgba(10,8,5,.8); border:1px solid var(--ui-border);
+  padding:8px 16px; opacity:0; transition:opacity .3s;
+  pointer-events:none; white-space:nowrap;
+}
+#msg.show { opacity:1; }
+
+/* ===== OBJECTIVE ===== */
+#objective {
+  position:absolute; top:8px; left:50%; transform:translateX(-50%);
+  font-size:8px; color:var(--white); background:rgba(10,8,5,.7);
+  border:1px solid #3a3020; padding:6px 14px;
+  pointer-events:none;
+}
+
+/* ===== CROSSHAIR ===== */
+/* Drawn on canvas */
+
+/* ===== DEATH / WIN SCREEN ===== */
+#overlayScreen {
+  position:fixed; inset:0; z-index:100;
+  display:none; flex-direction:column; align-items:center; justify-content:center;
+  background:rgba(0,0,0,.85); gap:20px;
+}
+#overlayScreen.show { display:flex; }
+#overlayScreen h2 { font-size:clamp(16px,4vw,36px); }
+#overlayScreen h2.died { color:var(--red); text-shadow:0 0 20px var(--red); animation:title-flicker 2s infinite; }
+#overlayScreen h2.won { color:var(--gold); text-shadow:0 0 20px var(--gold); }
+#overlayScreen p { color:var(--white); font-family:var(--font2); font-size:20px; text-align:center; }
+#overlayScreen .btn-row { display:flex; gap:12px; }
+
+/* ===== PAUSE ===== */
+#pauseScreen {
+  position:absolute; inset:0; background:rgba(0,0,0,.7);
+  display:none; flex-direction:column; align-items:center; justify-content:center;
+  gap:16px; z-index:60;
+}
+#pauseScreen.show { display:flex; }
+#pauseScreen h2 { color:var(--gold); font-size:18px; }
+
+/* ===== KEY INDICATOR ===== */
+#keyIcon {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  pointer-events:none; opacity:0; transition:opacity .3s;
+  font-size:28px; filter:drop-shadow(0 0 8px #f0c040);
+}
+#keyIcon.show { opacity:1; }
+
+/* ===== DAMAGE VIGNETTE ===== */
+#vignette {
+  position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse at center, transparent 60%, rgba(200,40,40,0) 100%);
+  transition:opacity .1s; opacity:0;
+}
+</style>
+</head>
+<body>
+
+<!-- TITLE SCREEN -->
+<div id="titleScreen">
+  <div class="title-sun"></div>
+  <div class="title-hedge"></div>
+  <h1>MAZE RUNNER</h1>
+  <div class="subtitle">ESCAPE OR DIE TRYING</div>
+  <div class="title-menu">
+    <button class="menu-btn" onclick="showChapterSelect()">▶ NEW GAME</button>
+    <button class="menu-btn" onclick="startQuickGame()">⚡ QUICK START (Ch.1 L.1)</button>
+    <button class="menu-btn" id="continueBtn" style="display:none" onclick="continueGame()">↩ CONTINUE</button>
+  </div>
+  <div class="credits">MAZE RUNNER v2.0 · RETRO FPS</div>
+</div>
+
+<!-- CHAPTER SELECT -->
+<div id="chapterScreen">
+  <h2>SELECT CHAPTER</h2>
+  <div class="chapter-grid" id="chapterGrid"></div>
+  <button class="menu-btn" style="margin-top:16px;font-size:8px" onclick="hideChapterSelect()">◀ BACK</button>
+</div>
+
+<!-- GAME -->
+<div id="gameContainer">
+  <canvas id="gc"></canvas>
+  <canvas id="minimap"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-section">
+      <div class="hud-label">HEALTH</div>
+      <div class="hud-val red" id="hpNum">100</div>
+      <div class="bar-wrap">
+        <div class="bar-bg" style="width:90px"><div class="bar-fg hp-bar" id="hpBar" style="width:100%"></div></div>
+      </div>
+    </div>
+    <div class="hud-section">
+      <div class="hud-label">ARMOR</div>
+      <div class="hud-val blue" id="armorNum">0</div>
+      <div class="bar-wrap">
+        <div class="bar-bg" style="width:70px"><div class="bar-fg armor-bar" id="armorBar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="hud-section">
+      <div class="hud-label">CHAPTER</div>
+      <div class="hud-val gold" id="chapterNum">1-1</div>
+    </div>
+    <div class="hud-section">
+      <div class="hud-label">ENEMIES</div>
+      <div class="hud-val red" id="enemyCount">0</div>
+    </div>
+    <div class="hud-section">
+      <div class="hud-label">KILLS</div>
+      <div class="hud-val green" id="killCount">0</div>
+    </div>
+    <div id="weaponHud">
+      <div id="weaponName">PISTOL</div>
+      <div id="ammoDisplay">∞</div>
+    </div>
+  </div>
+
+  <!-- Boss HP -->
+  <div id="bossBar">
+    <div id="bossBarLabel">⚠ BOSS</div>
+    <div class="bar-bg boss-bg" style="width:100%">
+      <div class="bar-fg boss-bar" id="bossFill" style="width:100%"></div>
+    </div>
+  </div>
+
+  <!-- Minimap handled via canvas above -->
+
+  <!-- Objective -->
+  <div id="objective">OBJECTIVE: KILL ALL ENEMIES</div>
+
+  <!-- Message -->
+  <div id="msg"></div>
+
+  <!-- Key icon -->
+  <div id="keyIcon">🗝️</div>
+
+  <!-- Level announce -->
+  <div id="levelAnnounce">
+    <h2 id="laTitle"></h2>
+    <p id="laDesc"></p>
+  </div>
+
+  <!-- Tutorial -->
+  <div id="tutOverlay" style="opacity:0">
+    <h3 id="tutTitle"></h3>
+    <p id="tutText"></p>
+  </div>
+
+  <!-- Damage vignette -->
+  <div id="vignette"></div>
+
+  <!-- Pause -->
+  <div id="pauseScreen">
+    <h2>PAUSED</h2>
+    <button class="menu-btn" onclick="togglePause()">▶ RESUME</button>
+    <button class="menu-btn" onclick="goToTitle()">🏠 MAIN MENU</button>
+  </div>
+</div>
+
+<!-- DEATH / WIN OVERLAY -->
+<div id="overlayScreen">
+  <h2 id="overlayTitle"></h2>
+  <p id="overlayDesc"></p>
+  <div class="btn-row">
+    <button class="menu-btn" id="overlayBtn1" onclick="overlayAction1()"></button>
+    <button class="menu-btn" id="overlayBtn2" onclick="goToTitle()">🏠 MENU</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ============================================================
+//  MAZE RUNNER — Full FPS Engine
+//  Chapters: 5 | Levels per chapter: 10 | Total: 50 levels
+// ============================================================
+
+const gc   = document.getElementById('gc');
+const ctx  = gc.getContext('2d');
+const mmC  = document.getElementById('minimap');
+const mmX  = mmC.getContext('2d');
+
+// ---- Resize ----
+let W = 800, H = 480;
+function doResize() {
+  const maxW = Math.min(window.innerWidth, 900);
+  const maxH = Math.floor(maxW * 0.6);
+  W = maxW; H = maxH;
+  gc.width = W; gc.height = H;
+  mmC.width = 130; mmC.height = 130;
+  document.getElementById('gameContainer').style.width  = W + 'px';
+  document.getElementById('gameContainer').style.height = (H + 72) + 'px';
+}
+doResize();
+window.addEventListener('resize', doResize);
+
+// ============================================================
+//  LEVEL DATA GENERATOR
+// ============================================================
+const CHAPTER_THEMES = [
+  { name:'THE HEDGE MAZE',    wallCol:[74,124,63],   floorCol:[200,169,110], ceilTop:'#4a90d9', ceilBot:'#7ec8e3' },
+  { name:'STONE LABYRINTH',   wallCol:[120,110,90],  floorCol:[160,140,100], ceilTop:'#5a8abf', ceilBot:'#8ab8d8' },
+  { name:'DESERT FORTRESS',   wallCol:[180,140,80],  floorCol:[220,180,100], ceilTop:'#d4a040', ceilBot:'#f0c870' },
+  { name:'DARK RUINS',        wallCol:[80,80,90],    floorCol:[100,90,80],   ceilTop:'#2a4060', ceilBot:'#4a6080' },
+  { name:'THE FINAL MAZE',    wallCol:[100,60,60],   floorCol:[140,100,80],  ceilTop:'#1a2a40', ceilBot:'#2a4060' },
+];
+
+// Procedural map generation per level
+function generateMap(chapter, level) {
+  // 20x20 always fully walled border, interior maze
+  const R = 20, C = 20;
+  const grid = Array.from({length:R}, () => new Array(C).fill(1));
+
+  // Recursive backtracker maze (cells at odd indices)
+  function carve(r, c) {
+    const dirs = [[0,2],[0,-2],[2,0],[-2,0]].sort(()=>Math.random()-.5);
+    for (const [dr,dc] of dirs) {
+      const nr = r+dr, nc = c+dc;
+      if (nr>0&&nr<R-1&&nc>0&&nc<C-1&&grid[nr][nc]===1) {
+        grid[r+dr/2][c+dc/2] = 0;
+        grid[nr][nc] = 0;
+        carve(nr,nc);
+      }
+    }
+  }
+  grid[1][1] = 0;
+  carve(1,1);
+
+  // Extra passages for open feel — more per higher chapter
+  const extra = 10 + chapter * 4 + level * 2;
+  for (let i=0; i<extra; i++) {
+    const r = 1 + Math.floor(Math.random()*(R-2));
+    const c = 1 + Math.floor(Math.random()*(C-2));
+    grid[r][c] = 0;
+  }
+
+  // Place exit door (value=3) at bottom-right area
+  let exitR=R-2, exitC=C-2;
+  while (exitR > 1 && grid[exitR][exitC]===1) exitR--;
+  grid[exitR][exitC] = 3; // exit door (locked)
+
+  // Pickups
+  const pickups = [];
+  const pickupCount = 3 + chapter;
+  for (let i=0; i<pickupCount; i++) {
+    for (let t=0; t<20; t++) {
+      const r=1+Math.floor(Math.random()*(R-2));
+      const c=1+Math.floor(Math.random()*(C-2));
+      if (grid[r][c]===0 && !(r<3&&c<3)) {
+        grid[r][c] = 0; // floor remains
+        pickups.push({ r, c, type: Math.random()<.5?'health':'ammo', alive:true });
+        break;
+      }
+    }
+  }
+
+  // Enemy positions
+  const enemies = [];
+  const numEnemies = 3 + level + (chapter-1)*3;
+  const clampedEnemies = Math.min(numEnemies, 18);
+  let placed = 0;
+  for (let t=0; t<200 && placed<clampedEnemies; t++) {
+    const r=1+Math.floor(Math.random()*(R-2));
+    const c=1+Math.floor(Math.random()*(C-2));
+    if (grid[r][c]===0 && !(r<4&&c<4)) {
+      enemies.push({ r, c });
+      placed++;
+    }
+  }
+
+  return { grid, pickups, enemies, exitR, exitC, R, C };
+}
+
+// ============================================================
+//  GAME STATE
+// ============================================================
+let saveData = JSON.parse(localStorage.getItem('mazerunner_save')||'{"maxChapter":1,"maxLevel":1,"totalKills":0}');
+
+const G = {
+  chapter: 1, level: 1,
+  phase: 'title', // title|playing|paused|dead|win|levelwin
+  map: null, pickups: [], enemies: [], boss: null,
+  hasKey: false, exitOpen: false,
+  player: null,
+  kills: 0, totalKills: 0,
+  tutStep: 0, tutDone: false,
+  bossSpawned: false,
+};
+
+// ============================================================
+//  PLAYER
+// ============================================================
+function makePlayer() {
+  return {
+    x:1.5, y:1.5, angle:0,
+    hp:100, maxHp:100, armor:0,
+    ammo: 999, // pistol infinite, but track display
+    shootCd:0, hurtTimer:0,
+    bobT:0, moving:false,
+    alive:true,
+  };
+}
+
+// ============================================================
+//  ENEMY FACTORY
+// ============================================================
+function makeEnemy(ex, ey, chapter, level, type='grunt') {
+  const hpScale   = 1 + (chapter-1)*0.5 + (level-1)*0.08;
+  const spdScale  = 1 + (chapter-1)*0.15 + (level-1)*0.02;
+  const dmgScale  = 1 + (chapter-1)*0.3 + (level-1)*0.05;
+  const hp = type==='heavy' ? Math.round(60*hpScale) : type==='grunt' ? Math.round(30*hpScale) : Math.round(180*hpScale);
+  return {
+    x:ex+.5, y:ey+.5,
+    type, chapter, level,
+    hp, maxHp:hp,
+    speed: (type==='heavy'?0.020:0.030)*spdScale,
+    dmg: (type==='heavy'?14:8)*dmgScale,
+    attackRange: type==='heavy'?1.8:1.3,
+    sightRange: 9 + chapter,
+    state:'patrol', // patrol|chase|attack|dead
+    angle:Math.random()*Math.PI*2,
+    patrolT:0, attackT:0, alertT:0,
+    animT:0, animF:0,
+    deathT:0,
+    alive:true,
+    // Tinting per type
+    r: type==='heavy'?80:type==='boss'?180:160,
+    g: type==='heavy'?80:type==='boss'?60:80,
+    b: type==='heavy'?200:type==='boss'?60:80,
+  };
+}
+
+function makeBoss(chapter, level) {
+  const b = makeEnemy(10, 10, chapter, level, 'boss');
+  b.x = 17.5; b.y = 17.5; // spawn near exit
+  b.hp = Math.round(300 + chapter*150 + level*20);
+  b.maxHp = b.hp;
+  b.speed = 0.025 + chapter*0.004;
+  b.dmg   = 20 + chapter*8;
+  b.attackRange = 2.0;
+  b.chargeT = 0;
+  b.charging = false;
+  b.shootT = 0;
+  b.r=200; b.g=50; b.b=200;
+  return b;
+}
+
+// ============================================================
+//  MAP / COLLISION
+// ============================================================
+let MAP=[], MROWS=20, MCOLS=20;
+
+function isWall(mx,my) {
+  if (my<0||my>=MROWS||mx<0||mx>=MCOLS) return true;
+  const v = MAP[my][mx];
+  return v===1 || (v===3 && !G.exitOpen);
+}
+
+function canMove(nx, ny) {
+  const m = 0.28;
+  for (let dy=-m; dy<=m; dy+=m)
+    for (let dx=-m; dx<=m; dx+=m)
+      if (isWall(Math.floor(nx+dx), Math.floor(ny+dy))) return false;
+  return true;
+}
+
+// ============================================================
+//  RAYCASTING
+// ============================================================
+function castRay(px,py,angle) {
+  const cosA=Math.cos(angle), sinA=Math.sin(angle);
+  let mapX=Math.floor(px), mapY=Math.floor(py);
+  const stepX=cosA>0?1:-1, stepY=sinA>0?1:-1;
+  const dX=Math.abs(1/cosA), dY=Math.abs(1/sinA);
+  let sdX=cosA>0?(mapX+1-px)*dX:(px-mapX)*dX;
+  let sdY=sinA>0?(mapY+1-py)*dY:(py-mapY)*dY;
+  let side=0, hit=0, dist=0;
+
+  for (let i=0;i<80;i++) {
+    if (sdX<sdY){sdX+=dX;mapX+=stepX;side=0;}
+    else{sdY+=dY;mapY+=stepY;side=1;}
+    if (mapY<0||mapY>=MROWS||mapX<0||mapX>=MCOLS){dist=80;break;}
+    const v=MAP[mapY][mapX];
+    if (v===1){hit=1;break;}
+    if (v===3&&!G.exitOpen){hit=3;break;}
+  }
+
+  const d = side===0
+    ? (mapX-px+(stepX<0?1:0))/cosA
+    : (mapY-py+(stepY<0?1:0))/sinA;
+  return { dist:Math.max(d,0.001), hit, side, mapX, mapY };
+}
+
+// ============================================================
+//  SPRITE PROJECTION
+// ============================================================
+function project(ex,ey) {
+  const p=G.player;
+  const dx=ex-p.x, dy=ey-p.y;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  if (dist<0.1) return null;
+  let a=Math.atan2(dy,dx)-p.angle;
+  while(a>Math.PI) a-=Math.PI*2;
+  while(a<-Math.PI) a+=Math.PI*2;
+  const FOV=Math.PI/2.8;
+  if (Math.abs(a)>FOV+0.3) return null;
+  const sx=Math.floor((0.5+a/FOV)*W);
+  const projD=Math.cos(a)*dist;
+  const sprH=Math.min(H,Math.floor(H/projD*0.85));
+  return {sx,projD,sprH,dist};
+}
+
+// ============================================================
+//  WALL COLORS (outdoor stone/hedge)
+// ============================================================
+function wallRGB(hit,side,dist,theme) {
+  let [r,g,b] = theme.wallCol;
+  if (side===1){r=Math.floor(r*.7);g=Math.floor(g*.7);b=Math.floor(b*.7);}
+  if (hit===3){ r=Math.floor(r*.5+80*.5); g=Math.floor(g*.5+60*.5); b=Math.floor(b*.5+20*.5);}
+  const fog=Math.min(1,dist/14);
+  const shade=1-fog*0.75;
+  return [Math.floor(r*shade),Math.floor(g*shade),Math.floor(b*shade)];
+}
+
+// ============================================================
+//  SHOOTING
+// ============================================================
+let muzzleT=0;
+function shoot() {
+  const p=G.player;
+  if (!p.alive||p.shootCd>0) return;
+  p.shootCd = 18;
+  muzzleT = 6;
+
+  // Find closest enemy in sight cone
+  let best=null, bestD=Infinity;
+  const allSprites=[...G.enemies];
+  if (G.boss) allSprites.push(G.boss);
+  allSprites.forEach(e=>{
+    if (!e.alive) return;
+    const dx=e.x-p.x, dy=e.y-p.y;
+    const dist=Math.sqrt(dx*dx+dy*dy);
+    if (dist>16) return;
+    let a=Math.atan2(dy,dx)-p.angle;
+    while(a>Math.PI) a-=Math.PI*2;
+    while(a<-Math.PI) a+=Math.PI*2;
+    if (Math.abs(a)<0.22&&dist<bestD){best=e;bestD=dist;}
+  });
+
+  if (best) {
+    const dmg = 22+Math.floor(Math.random()*12);
+    best.hp -= dmg;
+    best.state='chase'; best.alertT=300;
+    showMsg(`HIT! -${dmg}HP`);
+    if (best.hp<=0) killEnemy(best);
+  }
+}
+
+function killEnemy(e) {
+  e.alive=false; e.state='dead'; e.deathT=45;
+  G.kills++; G.totalKills++;
+  updateHUD();
+
+  if (e.type==='boss') {
+    G.boss=null;
+    G.hasKey=true;
+    showMsg('🗝️ KEY DROPPED! FIND THE EXIT!');
+    document.getElementById('keyIcon').classList.add('show');
+    document.getElementById('bossBar').style.display='none';
+    setTimeout(()=>document.getElementById('keyIcon').classList.remove('show'),3000);
+    return;
+  }
+
+  // Check if all enemies dead → spawn boss
+  const alive=G.enemies.filter(e=>e.alive);
+  updateObjUI();
+  if (alive.length===0 && !G.bossSpawned) {
+    G.bossSpawned=true;
+    spawnBoss();
+  }
+}
+
+function spawnBoss() {
+  const p=G.player;
+  G.boss=makeBoss(G.chapter, G.level);
+  // Find empty spot far from player
+  for(let t=0;t<100;t++){
+    const r=1+Math.floor(Math.random()*(MROWS-2));
+    const c=1+Math.floor(Math.random()*(MCOLS-2));
+    if(MAP[r][c]===0){
+      const dx=c+.5-p.x, dy=r+.5-p.y;
+      if(dx*dx+dy*dy>25){G.boss.x=c+.5;G.boss.y=r+.5;break;}
+    }
+  }
+  document.getElementById('bossBar').style.display='block';
+  showMsg('⚠ BOSS APPEARED! KILL IT!');
+  flashBossAlert();
+}
+
+function flashBossAlert() {
+  const el=document.getElementById('levelAnnounce');
+  document.getElementById('laTitle').textContent='⚠ BOSS ALERT';
+  document.getElementById('laDesc').textContent='A powerful enemy has appeared!';
+  el.style.opacity='1';
+  setTimeout(()=>el.style.opacity='0',2500);
+}
+
+// ============================================================
+//  ENEMY AI
+// ============================================================
+function updateAI() {
+  const p=G.player;
+  if (!p.alive) return;
+  const allE=[...G.enemies.filter(e=>e.alive)];
+  if (G.boss&&G.boss.alive) allE.push(G.boss);
+
+  allE.forEach(e=>{
+    if (!e.alive) return;
+    e.animT++; if(e.animT>15){e.animF=(e.animF+1)%2;e.animT=0;}
+
+    const dx=p.x-e.x, dy=p.y-e.y;
+    const dist=Math.sqrt(dx*dx+dy*dy);
+
+    // State machine
+    if (e.state!=='attack') {
+      if (dist<e.sightRange && hasLOS(e.x,e.y,p.x,p.y)) {
+        e.state='chase'; e.alertT=240;
+      }
+    }
+    if (e.alertT>0) e.alertT--;
+    if (e.alertT===0&&e.state==='chase') e.state='patrol';
+    if (dist<e.attackRange) e.state='attack';
+    else if (e.state==='attack' && dist>e.attackRange+0.5) e.state='chase';
+
+    // Movement
+    if (e.state==='chase'||e.state==='attack') {
+      if (dist>e.attackRange) {
+        const nx=e.x+(dx/dist)*e.speed;
+        const ny=e.y+(dy/dist)*e.speed;
+        if (canMove(nx,e.y)) e.x=nx;
+        if (canMove(e.x,ny)) e.y=ny;
+      }
+    } else if (e.state==='patrol') {
+      e.patrolT++;
+      if (e.patrolT>60+Math.random()*60){e.angle=Math.random()*Math.PI*2;e.patrolT=0;}
+      const nx=e.x+Math.cos(e.angle)*e.speed*.5;
+      const ny=e.y+Math.sin(e.angle)*e.speed*.5;
+      if (canMove(nx,e.y)) e.x=nx; else e.angle=Math.random()*Math.PI*2;
+      if (canMove(e.x,ny)) e.y=ny;
+    }
+
+    // Attack
+    if (e.state==='attack') {
+      e.attackT++;
+      const rate = e.type==='boss'?45:60;
+      if (e.attackT>=rate) {
+        e.attackT=0;
+        const dmg=Math.round(e.dmg*(0.7+Math.random()*.6));
+        const abs=Math.min(p.armor, Math.floor(dmg*.4));
+        p.armor=Math.max(0,p.armor-abs);
+        p.hp-=(dmg-abs);
+        p.hurtTimer=12;
+        updateHUD();
+        if (p.hp<=0) diePlayer();
+      }
+    }
+
+    // Boss: charge attack
+    if (e.type==='boss') {
+      e.chargeT++;
+      if (e.chargeT>180&&dist<6) {
+        e.chargeT=0; e.charging=true;
+        setTimeout(()=>{e.charging=false;},800);
+      }
+      if (e.charging) {
+        const nx=e.x+(dx/dist)*e.speed*3;
+        const ny=e.y+(dy/dist)*e.speed*3;
+        if(canMove(nx,e.y))e.x=nx;
+        if(canMove(e.x,ny))e.y=ny;
+      }
+    }
+  });
+}
+
+function hasLOS(ax,ay,bx,by) {
+  const dx=bx-ax, dy=by-ay;
+  const steps=Math.ceil(Math.sqrt(dx*dx+dy*dy)*4);
+  for(let i=1;i<steps;i++){
+    const t=i/steps;
+    const mx=Math.floor(ax+dx*t), my=Math.floor(ay+dy*t);
+    if(my>=0&&my<MROWS&&mx>=0&&mx<MCOLS&&MAP[my][mx]===1) return false;
+  }
+  return true;
+}
+
+// ============================================================
+//  PICKUPS
+// ============================================================
+function checkPickups() {
+  const p=G.player;
+  G.pickups.forEach(pk=>{
+    if(!pk.alive) return;
+    const dx=pk.cx-p.x, dy=pk.cy-p.y;
+    if(dx*dx+dy*dy<0.5) {
+      pk.alive=false;
+      if(pk.type==='health'){p.hp=Math.min(p.maxHp,p.hp+35);showMsg('+35 HEALTH');}
+      else{showMsg('+25 AMMO');} // ammo is infinite but show pickup
+      updateHUD();
+    }
+  });
+
+  // Check exit
+  if (G.hasKey && !G.exitOpen) {
+    const ex=G.mapData.exitC+.5, ey=G.mapData.exitR+.5;
+    const dx=ex-p.x, dy=ey-p.y;
+    if(dx*dx+dy*dy<1.2){
+      G.exitOpen=true;
+      showMsg('EXIT OPENED!');
+    }
+  }
+
+  // Enter exit
+  if (G.exitOpen) {
+    const ex=G.mapData.exitC+.5, ey=G.mapData.exitR+.5;
+    const dx=ex-p.x, dy=ey-p.y;
+    if(dx*dx+dy*dy<0.6) nextLevel();
+  }
+}
+
+// ============================================================
+//  LEVEL TRANSITIONS
+// ============================================================
+function loadLevel(chapter, level) {
+  G.chapter=chapter; G.level=level;
+  G.kills=0; G.bossSpawned=false; G.boss=null;
+  G.hasKey=false; G.exitOpen=false;
+  G.tutStep=0; G.tutDone=(chapter>1||level>1);
+
+  const data=generateMap(chapter,level);
+  G.mapData=data;
+  MAP=data.grid; MROWS=data.R; MCOLS=data.C;
+
+  // Build pickups
+  G.pickups=data.pickups.map(pk=>({...pk, cx:pk.c+.5, cy:pk.r+.5, alive:true}));
+
+  // Build enemies
+  const chapterMult=chapter;
+  G.enemies=data.enemies.map((ep,i)=>{
+    const type = i===data.enemies.length-1&&data.enemies.length>3 ? 'heavy' : 'grunt';
+    return makeEnemy(ep.c, ep.r, chapter, level, type);
+  });
+
+  G.player=makePlayer();
+  // Find first open floor cell for player start
+  let placed=false;
+  outer: for(let r=1;r<MROWS;r++){
+    for(let c=1;c<MCOLS;c++){
+      if(MAP[r][c]===0){G.player.x=c+.5;G.player.y=r+.5;placed=true;break outer;}
+    }
+  }
+
+  document.getElementById('bossBar').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  updateHUD();
+  updateObjUI();
+
+  // Announce
+  const theme=CHAPTER_THEMES[chapter-1];
+  document.getElementById('laTitle').textContent=`CHAPTER ${chapter} · LEVEL ${level}`;
+  document.getElementById('laDesc').textContent=`${theme.name} · ${G.enemies.length} ENEMIES`;
+  const la=document.getElementById('levelAnnounce');
+  la.style.opacity='1';
+  setTimeout(()=>la.style.opacity='0',2800);
+
+  // Tutorial (only ch1 l1)
+  if (chapter===1&&level===1) {
+    G.tutDone=false;
+    startTutorial();
+  }
+
+  G.phase='playing';
+  saveProg();
+}
+
+function nextLevel() {
+  G.phase='levelwin';
+  let nextCh=G.chapter, nextLv=G.level+1;
+  if(nextLv>10){nextCh++;nextLv=1;}
+  if(nextCh>5){showWin();return;}
+
+  showOverlay(
+    'won','LEVEL CLEAR!',
+    `Chapter ${G.chapter} · Level ${G.level} complete!\nKills: ${G.kills}`,
+    `▶ NEXT LEVEL`, ()=>loadLevel(nextCh,nextLv),
+  );
+  saveData.maxChapter=Math.max(saveData.maxChapter,nextCh);
+  saveData.maxLevel=nextLv;
+  saveData.totalKills=(saveData.totalKills||0)+G.kills;
+  localStorage.setItem('mazerunner_save',JSON.stringify(saveData));
+}
+
+function showWin() {
+  showOverlay('won','YOU WIN!','All 50 levels cleared!\nYou are a MAZE MASTER!','▶ RESTART',()=>loadLevel(1,1));
+}
+
+function diePlayer() {
+  if(G.phase!=='playing') return;
+  G.phase='dead';
+  G.player.alive=false; G.player.hp=0;
+  updateHUD();
+  setTimeout(()=>{
+    showOverlay('died','YOU DIED',`Chapter ${G.chapter} · Level ${G.level}\nKills this run: ${G.kills}`,
+      '↺ RETRY',()=>loadLevel(G.chapter,G.level));
+  },800);
+}
+
+// ============================================================
+//  TUTORIAL SYSTEM
+// ============================================================
+const TUT_STEPS = [
+  { title:'WELCOME, SOLDIER', text:'You are trapped in a maze. Move with <span class="tut-key">W</span><span class="tut-key">A</span><span class="tut-key">S</span><span class="tut-key">D</span> and look around with your <span class="tut-key">MOUSE</span>.', trigger:'move' },
+  { title:'KILL ENEMIES', text:'Red enemies patrol the maze. Click to <span class="tut-key">SHOOT</span> them. Kill ALL enemies to summon the BOSS.', trigger:'shoot' },
+  { title:'THE BOSS', text:'Once all enemies are dead, a BOSS appears. It is tough — <span class="tut-key">DODGE</span> its charges and keep firing!', trigger:'boss' },
+  { title:'GET THE KEY', text:'Killing the boss drops a <span class="tut-key">🗝️ KEY</span>. Walk over it to pick it up automatically.', trigger:'key' },
+  { title:'ESCAPE!', text:'With the key, find the <span class="tut-key">EXIT DOOR</span> (glowing gold on your minimap) and walk through it.', trigger:'exit' },
+];
+
+let tutTimer=0;
+function startTutorial() {
+  G.tutStep=0;
+  showTutStep(0);
+}
+
+function showTutStep(i) {
+  if(i>=TUT_STEPS.length){hideTut();G.tutDone=true;return;}
+  const s=TUT_STEPS[i];
+  const el=document.getElementById('tutOverlay');
+  document.getElementById('tutTitle').textContent=s.title;
+  document.getElementById('tutText').innerHTML=s.text;
+  el.style.opacity='1';
+  tutTimer=280;
+}
+
+function hideTut() {
+  document.getElementById('tutOverlay').style.opacity='0';
+}
+
+function advanceTut(trigger) {
+  if(G.tutDone) return;
+  const cur=TUT_STEPS[G.tutStep];
+  if(cur&&cur.trigger===trigger){
+    G.tutStep++;
+    if(G.tutStep<TUT_STEPS.length) showTutStep(G.tutStep);
+    else{hideTut();G.tutDone=true;}
+  }
+}
+
+// ============================================================
+//  RENDER
+// ============================================================
+const theme_cache = {};
+function getTheme() { return CHAPTER_THEMES[G.chapter-1]||CHAPTER_THEMES[0]; }
+
+// Pixel buffer for fast column drawing
+let imgData=null, pixels=null;
+function initPixelBuf() {
+  imgData=ctx.createImageData(W,H);
+  pixels=imgData.data;
+}
+
+function putPixel(x,y,r,g,b) {
+  if(x<0||x>=W||y<0||y>=H) return;
+  const i=(y*W+x)*4;
+  pixels[i]=r;pixels[i+1]=g;pixels[i+2]=b;pixels[i+3]=255;
+}
+
+function render() {
+  const p=G.player;
+  const theme=getTheme();
+  if(!imgData||imgData.width!==W||imgData.height!==H) initPixelBuf();
+
+  const FOV=Math.PI/2.8;
+  const zBuf=new Float32Array(W);
+
+  // Sky gradient
+  const [ct1,ct2]=[theme.ceilTop,theme.ceilBot];
+  // Parse hex to rgb
+  function hexRGB(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
+  const sky1=hexRGB(ct1), sky2=hexRGB(ct2);
+  const flr1=theme.floorCol, flr2=[Math.floor(flr1[0]*.6),Math.floor(flr1[1]*.6),Math.floor(flr1[2]*.6)];
+
+  // Sky + floor
+  for(let y=0;y<H;y++){
+    if(y<H/2){
+      const t=y/(H/2);
+      const r=Math.floor(sky1[0]+(sky2[0]-sky1[0])*t);
+      const g=Math.floor(sky1[1]+(sky2[1]-sky1[1])*t);
+      const b=Math.floor(sky1[2]+(sky2[2]-sky1[2])*t);
+      for(let x=0;x<W;x++) putPixel(x,y,r,g,b);
+    } else {
+      const t=(y-H/2)/(H/2);
+      const r=Math.floor(flr1[0]+(flr2[0]-flr1[0])*t);
+      const g=Math.floor(flr1[1]+(flr2[1]-flr1[1])*t);
+      const b=Math.floor(flr1[2]+(flr2[2]-flr1[2])*t);
+      for(let x=0;x<W;x++) putPixel(x,y,r,g,b);
+    }
+  }
+
+  // Sun (only in sky half)
+  const sunAngle=0; // sun is at angle 0 in world
+  let sunA=sunAngle-p.angle;
+  while(sunA>Math.PI) sunA-=Math.PI*2;
+  while(sunA<-Math.PI) sunA+=Math.PI*2;
+  if(Math.abs(sunA)<FOV+0.5){
+    const sunSx=Math.floor((0.5+sunA/FOV)*W);
+    const sunSy=Math.floor(H*0.12);
+    const sunR=Math.max(6,Math.floor(H*0.06));
+    for(let dy=-sunR;dy<=sunR;dy++){
+      for(let dx=-sunR;dx<=sunR;dx++){
+        const d2=dx*dx+dy*dy;
+        if(d2<=sunR*sunR){
+          const glow=1-Math.sqrt(d2)/sunR;
+          const sr=Math.min(255,Math.floor(255));
+          const sg=Math.min(255,Math.floor(220+glow*35));
+          const sb=Math.min(255,Math.floor(80+glow*80));
+          putPixel(sunSx+dx,sunSy+dy,sr,sg,sb);
+        }
+      }
+    }
+  }
+
+  // Walls
+  for(let x=0;x<W;x++){
+    const rayAngle=p.angle-FOV/2+(x/W)*FOV;
+    const ray=castRay(p.x,p.y,rayAngle);
+    const corrD=ray.dist*Math.cos(rayAngle-p.angle);
+    zBuf[x]=corrD;
+    const wallH=Math.min(H,Math.floor(H/corrD*0.9));
+    const top=Math.floor((H-wallH)/2);
+    const [wr,wg,wb]=wallRGB(ray.hit,ray.side,corrD,theme);
+    for(let y=top;y<top+wallH;y++) putPixel(x,y,wr,wg,wb);
+  }
+
+  // Flush pixel buffer
+  ctx.putImageData(imgData,0,0);
+
+  // ---- Sprites (drawn on top with ctx) ----
+  const sprites=[];
+  G.enemies.forEach(e=>{if(e.alive||e.deathT>0) sprites.push({e,isEnemy:true});});
+  if(G.boss&&(G.boss.alive||G.boss.deathT>0)) sprites.push({e:G.boss,isEnemy:true,isBoss:true});
+  G.pickups.forEach(pk=>{if(pk.alive) sprites.push({pk,isPickup:true});});
+
+  sprites.sort((a,b)=>{
+    const pa=a.e||a.pk; const pb=b.e||b.pk;
+    const dxa=(pa.x||pa.cx)-p.x, dya=(pa.y||pa.cy)-p.y;
+    const dxb=(pb.x||pb.cx)-p.x, dyb=(pb.y||pb.cy)-p.y;
+    return (dxb*dxb+dyb*dyb)-(dxa*dxa+dya*dya);
+  });
+
+  sprites.forEach(s=>{
+    if(s.isEnemy) drawEnemy(s.e, zBuf, s.isBoss);
+    if(s.isPickup) drawPickup(s.pk, zBuf);
+  });
+
+  // Weapon
+  drawWeapon();
+
+  // Crosshair
+  drawCrosshair();
+
+  // Hurt vignette
+  if(p.hurtTimer>0){
+    ctx.fillStyle=`rgba(200,30,30,${p.hurtTimer/12*0.45})`;
+    ctx.fillRect(0,0,W,H);
+    p.hurtTimer--;
+  }
+
+  // Muzzle flash
+  if(muzzleT>0){
+    ctx.fillStyle=`rgba(255,200,80,${muzzleT/6*0.2})`;
+    ctx.fillRect(0,0,W,H);
+    muzzleT--;
+  }
+}
+
+function drawEnemy(e, zBuf, isBoss) {
+  const sp=project(e.x,e.y);
+  if(!sp||sp.projD<0.1) return;
+  const {sx,projD,sprH}=sp;
+
+  const fog=Math.min(1,projD/14);
+  const alpha=1-fog*0.65;
+  const w=Math.max(1,Math.floor(sprH*(isBoss?1.1:.7)));
+  const left=sx-Math.floor(w/2);
+  const top=Math.floor(H/2-sprH/2);
+
+  // Death animation
+  if(!e.alive){
+    if(e.deathT<=0) return;
+    e.deathT--;
+    ctx.globalAlpha=e.deathT/45*alpha;
+  } else {
+    ctx.globalAlpha=alpha;
+  }
+
+  // Draw enemy body as pixel columns
+  const shade=1-fog*0.6;
+  const r=Math.floor(e.r*shade), g=Math.floor(e.g*shade), b=Math.floor(e.b*shade);
+
+  for(let col=0;col<w;col++){
+    const cx=left+col;
+    if(cx<0||cx>=W||zBuf[cx]<projD) continue;
+    const t=col/w;
+    // Body
+    ctx.fillStyle=`rgb(${r},${g},${b})`;
+    ctx.fillRect(cx, top+Math.floor(sprH*.2), 1, Math.floor(sprH*.7));
+    // Head
+    ctx.fillStyle=`rgb(${Math.floor(200*shade)},${Math.floor(160*shade)},${Math.floor(120*shade)})`;
+    ctx.fillRect(cx, top, 1, Math.floor(sprH*.2));
+  }
+
+  // Boss: charge indicator
+  if(isBoss&&e.charging){
+    ctx.globalAlpha=0.6;
+    ctx.fillStyle='rgba(255,100,255,0.5)';
+    ctx.fillRect(left,top,w,sprH);
+  }
+
+  // HP bar
+  if(e.alive&&e.hp<e.maxHp){
+    const bw=Math.max(8,w);
+    const bx=sx-bw/2;
+    const by=top-7;
+    ctx.globalAlpha=.9;
+    ctx.fillStyle='#300'; ctx.fillRect(bx,by,bw,5);
+    ctx.fillStyle=isBoss?'#ff4040':'#e04040';
+    ctx.fillRect(bx,by,bw*(e.hp/e.maxHp),5);
+  }
+
+  ctx.globalAlpha=1;
+}
+
+function drawPickup(pk, zBuf) {
+  const sp=project(pk.cx,pk.cy);
+  if(!sp||sp.projD<0.1) return;
+  const {sx,projD,sprH}=sp;
+  const fog=Math.min(1,projD/10);
+  const alpha=(1-fog*0.5)*(.85+.15*Math.sin(Date.now()/300));
+  const w=Math.max(1,Math.floor(sprH*.35));
+  const left=sx-Math.floor(w/2);
+  const top=Math.floor(H/2-sprH*.25);
+  const h=Math.floor(sprH*.35);
+
+  ctx.globalAlpha=alpha;
+  for(let col=0;col<w;col++){
+    const cx=left+col;
+    if(cx<0||cx>=W||zBuf[cx]<projD) continue;
+    ctx.fillStyle=pk.type==='health'?'#e04040':'#e0c040';
+    ctx.fillRect(cx,top,1,h);
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawWeapon() {
+  const p=G.player;
+  const bob=p.moving?Math.sin(p.bobT*0.12)*5:0;
+  const recoil=p.shootCd>12?(18-p.shootCd)*4:0;
+  const gx=W/2-55, gy=H-110+bob+recoil;
+
+  ctx.fillStyle='#5a5040';
+  ctx.fillRect(gx+45,gy+18,55,14); // barrel
+  ctx.fillStyle='#4a4030';
+  ctx.fillRect(gx+18,gy+24,48,22); // body
+  ctx.fillStyle='#3a3020';
+  ctx.fillRect(gx+28,gy+44,16,30); // handle
+  // Sight
+  ctx.fillStyle='#888';
+  ctx.fillRect(gx+60,gy+16,6,6);
+
+  if(muzzleT>0){
+    ctx.fillStyle=`rgba(255,220,80,${muzzleT/6})`;
+    ctx.beginPath();
+    ctx.arc(gx+100,gy+25,6+muzzleT*1.5,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function drawCrosshair() {
+  const cx=W/2, cy=H/2;
+  const gap=5, len=10;
+  ctx.strokeStyle='rgba(255,255,255,0.8)';
+  ctx.lineWidth=1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx-gap-len,cy);ctx.lineTo(cx-gap,cy);
+  ctx.moveTo(cx+gap,cy);ctx.lineTo(cx+gap+len,cy);
+  ctx.moveTo(cx,cy-gap-len);ctx.lineTo(cx,cy-gap);
+  ctx.moveTo(cx,cy+gap);ctx.lineTo(cx,cy+gap+len);
+  ctx.stroke();
+  // Center dot
+  ctx.fillStyle='rgba(255,255,255,0.6)';
+  ctx.fillRect(cx-1,cy-1,3,3);
+}
+
+// ---- Minimap ----
+function renderMinimap() {
+  const mm=mmC, mc=mmX;
+  const scale=mm.width/MCOLS;
+  mc.clearRect(0,0,mm.width,mm.height);
+  mc.fillStyle='rgba(10,8,5,0.85)';
+  mc.fillRect(0,0,mm.width,mm.height);
+
+  const theme=getTheme();
+  const [wr,wg,wb]=theme.wallCol;
+
+  for(let r=0;r<MROWS;r++){
+    for(let c=0;c<MCOLS;c++){
+      const v=MAP[r][c];
+      if(v===1) mc.fillStyle=`rgb(${wr},${wg},${wb})`;
+      else if(v===3) mc.fillStyle=G.exitOpen?'#60ff60':G.hasKey?'#f0c040':'#806030';
+      else mc.fillStyle='#1a1510';
+      mc.fillRect(c*scale,r*scale,scale,scale);
+    }
+  }
+
+  // Pickups
+  G.pickups.filter(p=>p.alive).forEach(pk=>{
+    mc.fillStyle=pk.type==='health'?'#e04040':'#e0c040';
+    mc.fillRect(pk.cx*scale-2,pk.cy*scale-2,4,4);
+  });
+
+  // Enemies
+  G.enemies.filter(e=>e.alive).forEach(e=>{
+    mc.fillStyle=e.type==='heavy'?'#6080ff':'#ff5050';
+    mc.fillRect(e.x*scale-2.5,e.y*scale-2.5,5,5);
+  });
+  if(G.boss&&G.boss.alive){
+    mc.fillStyle='#ff40ff';
+    const b=G.boss;
+    mc.fillRect(b.x*scale-4,b.y*scale-4,8,8);
+  }
+
+  // Player
+  const p=G.player;
+  mc.fillStyle='#40ff80';
+  mc.beginPath();mc.arc(p.x*scale,p.y*scale,3.5,0,Math.PI*2);mc.fill();
+  mc.strokeStyle='#40ff80';mc.lineWidth=1.5;
+  mc.beginPath();mc.moveTo(p.x*scale,p.y*scale);
+  mc.lineTo(p.x*scale+Math.cos(p.angle)*9,p.y*scale+Math.sin(p.angle)*9);mc.stroke();
+}
+
+// ============================================================
+//  HUD
+// ============================================================
+function updateHUD() {
+  const p=G.player;
+  document.getElementById('hpNum').textContent=Math.max(0,Math.round(p.hp));
+  document.getElementById('armorNum').textContent=Math.round(p.armor);
+  document.getElementById('hpBar').style.width=(Math.max(0,p.hp)/p.maxHp*100)+'%';
+  document.getElementById('armorBar').style.width=(p.armor/50*100)+'%';
+  document.getElementById('killCount').textContent=G.kills;
+  document.getElementById('chapterNum').textContent=`${G.chapter}-${G.level}`;
+
+  const alive=G.enemies.filter(e=>e.alive).length+(G.boss&&G.boss.alive?1:0);
+  document.getElementById('enemyCount').textContent=alive;
+
+  if(G.boss&&G.boss.alive){
+    document.getElementById('bossFill').style.width=(G.boss.hp/G.boss.maxHp*100)+'%';
+  }
+}
+
+function updateObjUI() {
+  const alive=G.enemies.filter(e=>e.alive).length;
+  let txt='';
+  if(!G.bossSpawned) txt=`KILL ALL ENEMIES (${alive} LEFT)`;
+  else if(G.boss&&G.boss.alive) txt='⚠ KILL THE BOSS';
+  else if(!G.hasKey) txt='🗝️ KEY DROPPED — WALK OVER IT';
+  else if(!G.exitOpen) txt='🚪 FIND THE EXIT DOOR';
+  else txt='🏃 ENTER THE EXIT!';
+  document.getElementById('objective').textContent=txt;
+}
+
+// ============================================================
+//  MESSAGE SYSTEM
+// ============================================================
+let msgT=0, msgQueue=[];
+function showMsg(txt) {
+  msgQueue.push(txt);
+  if(msgT===0) processMsg();
+}
+function processMsg(){
+  if(!msgQueue.length){document.getElementById('msg').classList.remove('show');return;}
+  const txt=msgQueue.shift();
+  const el=document.getElementById('msg');
+  el.textContent=txt;el.classList.add('show');
+  msgT=120;
+}
+
+// ============================================================
+//  INPUT
+// ============================================================
+const keys={};
+const mouse={dx:0,locked:false};
+let shootPending=false;
+
+document.addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code==='Escape'){if(G.phase==='playing')togglePause();}
+  if(e.code==='Space'){shootPending=true;e.preventDefault();}
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+});
+document.addEventListener('keyup',e=>{keys[e.code]=false;});
+
+document.getElementById('gc').addEventListener('click',()=>{
+  if(G.phase!=='playing') return;
+  document.getElementById('gc').requestPointerLock();
+  shootPending=true;
+});
+document.addEventListener('mousedown',e=>{
+  if(e.button===0&&mouse.locked&&G.phase==='playing') shootPending=true;
+});
+document.addEventListener('pointerlockchange',()=>{
+  mouse.locked=document.pointerLockElement===document.getElementById('gc');
+});
+document.addEventListener('mousemove',e=>{
+  if(mouse.locked&&G.phase==='playing') mouse.dx+=e.movementX;
+});
+
+// ============================================================
+//  MAIN LOOP
+// ============================================================
+let lastTS=0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const dt=Math.min((ts-lastTS)/16.667,3);
+  lastTS=ts;
+
+  if(G.phase!=='playing') return;
+  const p=G.player;
+  if(!p.alive) return;
+
+  // Mouse look
+  const sensitivity=0.0028;
+  p.angle+=mouse.dx*sensitivity;
+  mouse.dx=0;
+
+  // Keyboard turn (optional)
+  const tspd=0.038*dt;
+  if(keys['ArrowLeft']) p.angle-=tspd;
+  if(keys['ArrowRight']) p.angle+=tspd;
+
+  // Movement
+  const mspd=0.075*dt;
+  const sspd=0.065*dt;
+  let moved=false;
+  const fwd=keys['KeyW']||keys['ArrowUp'];
+  const bwd=keys['KeyS']||keys['ArrowDown'];
+  const sl=keys['KeyA'];
+  const sr=keys['KeyD'];
+
+  if(fwd){
+    const nx=p.x+Math.cos(p.angle)*mspd;
+    const ny=p.y+Math.sin(p.angle)*mspd;
+    if(canMove(nx,p.y)) p.x=nx; if(canMove(p.x,ny)) p.y=ny;
+    moved=true;
+  }
+  if(bwd){
+    const nx=p.x-Math.cos(p.angle)*mspd;
+    const ny=p.y-Math.sin(p.angle)*mspd;
+    if(canMove(nx,p.y)) p.x=nx; if(canMove(p.x,ny)) p.y=ny;
+    moved=true;
+  }
+  if(sl){
+    const nx=p.x+Math.cos(p.angle-Math.PI/2)*sspd;
+    const ny=p.y+Math.sin(p.angle-Math.PI/2)*sspd;
+    if(canMove(nx,p.y)) p.x=nx; if(canMove(p.x,ny)) p.y=ny;
+    moved=true;
+  }
+  if(sr){
+    const nx=p.x+Math.cos(p.angle+Math.PI/2)*sspd;
+    const ny=p.y+Math.sin(p.angle+Math.PI/2)*sspd;
+    if(canMove(nx,p.y)) p.x=nx; if(canMove(p.x,ny)) p.y=ny;
+    moved=true;
+  }
+
+  p.moving=moved;
+  if(moved) p.bobT+=dt;
+
+  if(p.shootCd>0) p.shootCd--;
+
+  if(shootPending){shoot();shootPending=false;if(!G.tutDone) advanceTut('shoot');}
+
+  if(moved&&!G.tutDone) advanceTut('move');
+
+  updateAI();
+  checkPickups();
+
+  // Tutorial timer
+  if(!G.tutDone&&tutTimer>0){
+    tutTimer-=dt;
+    if(tutTimer<=0){
+      if(G.tutStep<TUT_STEPS.length){G.tutStep++;showTutStep(G.tutStep);}
+      tutTimer=0;
+    }
+  }
+
+  // Boss tutorial trigger
+  if(G.bossSpawned&&!G.tutDone) advanceTut('boss');
+  if(G.hasKey&&!G.tutDone) advanceTut('key');
+  if(G.exitOpen&&!G.tutDone) advanceTut('exit');
+
+  // Message timer
+  if(msgT>0){msgT--;if(msgT===0) processMsg();}
+
+  updateHUD();
+  updateObjUI();
+  render();
+  renderMinimap();
+}
+
+// ============================================================
+//  UI FUNCTIONS
+// ============================================================
+function showOverlay(type,title,desc,btn1txt,btn1cb) {
+  const el=document.getElementById('overlayScreen');
+  document.getElementById('overlayTitle').textContent=title;
+  document.getElementById('overlayTitle').className='';
+  document.getElementById('overlayTitle').classList.add(type==='died'?'died':'won');
+  document.getElementById('overlayDesc').textContent=desc;
+  document.getElementById('overlayBtn1').textContent=btn1txt;
+  overlayBtn1CB=btn1cb;
+  el.classList.add('show');
+}
+let overlayBtn1CB=null;
+function overlayAction1(){
+  document.getElementById('overlayScreen').classList.remove('show');
+  if(overlayBtn1CB) overlayBtn1CB();
+}
+
+function togglePause(){
+  if(G.phase==='playing'){G.phase='paused';document.getElementById('pauseScreen').classList.add('show');document.exitPointerLock();}
+  else if(G.phase==='paused'){G.phase='playing';document.getElementById('pauseScreen').classList.remove('show');}
+}
+
+function goToTitle(){
+  G.phase='title';
+  document.getElementById('overlayScreen').classList.remove('show');
+  document.getElementById('pauseScreen').classList.remove('show');
+  document.getElementById('gameContainer').classList.remove('active');
+  document.getElementById('titleScreen').style.display='flex';
+  document.exitPointerLock();
+  if(saveData.maxChapter>1||saveData.maxLevel>1)
+    document.getElementById('continueBtn').style.display='block';
+}
+
+function showChapterSelect(){
+  document.getElementById('titleScreen').style.display='none';
+  document.getElementById('chapterScreen').style.display='flex';
+  buildChapterGrid();
+}
+function hideChapterSelect(){
+  document.getElementById('chapterScreen').style.display='none';
+  document.getElementById('titleScreen').style.display='flex';
+}
+
+function buildChapterGrid(){
+  const grid=document.getElementById('chapterGrid');
+  grid.innerHTML='';
+  CHAPTER_THEMES.forEach((th,i)=>{
+    const ch=i+1;
+    const unlocked=ch<=saveData.maxChapter;
+    const card=document.createElement('div');
+    card.className='chapter-card'+(unlocked?'':' locked');
+    card.innerHTML=`<h3>CH.${ch}</h3><p>${th.name}</p><p style="margin-top:6px;color:${unlocked?'var(--green)':'var(--dim)'}">10 LEVELS</p>`;
+    if(unlocked) card.onclick=()=>{hideChapterSelect();startChapter(ch);};
+    grid.appendChild(card);
+  });
+}
+
+function startChapter(ch){
+  document.getElementById('chapterScreen').style.display='none';
+  beginGame(ch,1);
+}
+
+function startQuickGame(){
+  document.getElementById('titleScreen').style.display='none';
+  beginGame(1,1);
+}
+
+function continueGame(){
+  document.getElementById('titleScreen').style.display='none';
+  beginGame(saveData.maxChapter,saveData.maxLevel);
+}
+
+let loopRunning=false;
+function beginGame(ch,lv){
+  document.getElementById('titleScreen').style.display='none';
+  document.getElementById('chapterScreen').style.display='none';
+  document.getElementById('gameContainer').classList.add('active');
+  loadLevel(ch,lv);
+  if(!loopRunning){
+    loopRunning=true;
+    requestAnimationFrame(ts=>{lastTS=ts;loop(ts);});
+  }
+}
+
+function saveProg(){
+  localStorage.setItem('mazerunner_save',JSON.stringify(saveData));
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+// Check for save
+if(saveData.maxChapter>1||saveData.maxLevel>1)
+  document.getElementById('continueBtn').style.display='block';
+</script>
+</body>
+</html>
